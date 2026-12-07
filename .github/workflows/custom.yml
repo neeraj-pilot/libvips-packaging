@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ente/build-win64-mxe
-          ref: c6437d675e52bfafb7c31660cabfadc9516bc2c0
+          ref: 2ccaeba7d9d8cc766f9763e83bcb0f4793ba00f8
       - name: Build standalone CLI
         run: ./build-cli.sh ${{ matrix.arch }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -50,9 +50,35 @@ jobs:
           path: output/vips-${{ matrix.arch }}.exe
           if-no-files-found: error
 
+  heic:
+    needs: [linux, windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            binary: vips-x64
+          - os: ubuntu-24.04-arm
+            binary: vips-arm64
+          - os: windows-2025
+            binary: vips-x86_64.exe
+          - os: windows-11-arm
+            binary: vips-aarch64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.binary }}
+          path: binaries
+      - name: Test HEIC conversion and thumbnail
+        run: python test/heic.py binaries/${{ matrix.binary }}
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows]
+    needs: heic
     runs-on: ubuntu-24.04
     permissions:
       contents: write
